@@ -1,71 +1,171 @@
 
-from flask import Flask, request, render_template
+from flask import Flask, render_template, request
+from datetime import datetime
 import random
 
 app = Flask(__name__)
 
 
-# 1. プロジェクトのトップ
-@app.route('/')
+# ==============================
+# トップページ
+# ==============================
+@app.route("/")
 def index():
-    return render_template('index.html')
+    return render_template("index.html")
 
 
-# 2. じゃんけんアプリの入力フォーム
-@app.route('/janken')
+# ==============================
+# じゃんけんアプリ
+# ==============================
+@app.route("/janken")
 def janken():
-    return render_template('janken_form.html')
+    return render_template("janken_form.html")
 
 
-# 3. じゃんけんデータ送信先と結果表示
-@app.route('/janken/play', methods=["POST"])
+@app.route("/janken/play", methods=["POST"])
 def janken_play():
 
-    # 名前を取得
-    name = request.form.get("name")
+    name = request.form.get("name", "")
+    hand = request.form.get("hand")
 
-    if not name:
-        name = "名無しさん"
+    # 接待モードの確認
+    is_settai = bool(request.form.get("is_settai"))
 
-    # 自分の手を取得
-    hand = request.form.get("hand", None)
+    hands = {
+        "rock": "グー",
+        "scissor": "チョキ",
+        "paper": "パー"
+    }
 
-    # CPUの手をランダムに決める
-    cpu = random.choice(["rock", "scissor", "paper"])
+    # 接待モードの場合
+    if is_settai:
 
-    # じゃんけんの勝敗判定
-    if hand == cpu:
-        result_message = "あいこ"
-    else:
+        # 手が未選択ならグーにする
+        if hand not in hands:
+            hand = "rock"
+
+        # CPUは必ず負ける手を出す
         if hand == "rock":
-            if cpu == "scissor":
-                result_message = "{}の勝ち".format(name)
-            else:
-                result_message = "{}の負け".format(name)
-
+            cpu = "scissor"
         elif hand == "scissor":
-            if cpu == "paper":
-                result_message = "{}の勝ち".format(name)
-            else:
-                result_message = "{}の負け".format(name)
-
-        elif hand == "paper":
-            if cpu == "rock":
-                result_message = "{}の勝ち".format(name)
-            else:
-                result_message = "{}の負け".format(name)
-
+            cpu = "paper"
         else:
-            result_message = "後出しはダメです。"
+            cpu = "rock"
+
+    else:
+        # 通常モード
+        cpu = random.choice(list(hands.keys()))
+
+    # 勝敗判定
+    if hand not in hands:
+        result_message = "手を選択してください"
+        is_win = False
+
+    elif hand == cpu:
+        result_message = "あいこです！"
+        is_win = False
+
+    elif (
+        (hand == "rock" and cpu == "scissor")
+        or (hand == "scissor" and cpu == "paper")
+        or (hand == "paper" and cpu == "rock")
+    ):
+        result_message = f"{name}さんの勝ちです！"
+        is_win = True
+
+    else:
+        result_message = f"{name}さんの負けです！"
+        is_win = False
 
     return render_template(
-        'janken_play.html',
-        result_message=result_message,
+        "janken_play.html",
         name=name,
-        hand=hand,
-        cpu=cpu
+        hand=hands.get(hand, ""),
+        cpu=hands.get(cpu, ""),
+        result_message=result_message,
+        is_win=is_win
     )
 
 
-if __name__ == '__main__':
+# ==============================
+# 占いアプリ：入力画面
+# ==============================
+@app.route("/uranai")
+def uranai():
+    return render_template("uranai_form.html")
+
+
+# ==============================
+# 占いアプリ：結果画面
+# ==============================
+@app.route("/uranai/play", methods=["POST"])
+def uranai_play():
+
+    # 入力情報を取得
+    name = request.form.get("name", "").strip()
+    birthday_str = request.form.get("birthday", "").strip()
+
+    # 占い結果の対応表
+    results_table = [5, 1, 3, 2, 4]
+
+    # 5段階のメッセージ
+    messages = {
+        5: "最高の一日になります！何事もうまくいくでしょう。",
+        4: "良いことがありそうです。積極的に行動しましょう。",
+        3: "平穏な一日です。いつも通りのペースを大切に。",
+        2: "少し注意が必要な日です。忘れ物に気をつけましょう。",
+        1: "今日は無理をせず、ゆっくり休むのが吉です。"
+    }
+
+    try:
+
+        # 名前・生年月日の入力チェック
+        if not name or not birthday_str:
+            raise ValueError
+
+        # 生年月日を日付に変換
+        birth_date = datetime.strptime(
+            birthday_str, "%Y-%m-%d"
+        )
+
+        # 現在の日付をyyyyMMdd形式の整数にする
+        today_int = int(
+            datetime.now().strftime("%Y%m%d")
+        )
+
+        # 生年月日をyyyyMMdd形式の整数にする
+        birth_int = int(
+            birth_date.strftime("%Y%m%d")
+        )
+
+        # 現在日付と生年月日の差の絶対値
+        diff = abs(today_int - birth_int)
+
+        # 名前の文字数を掛け算
+        index = (diff * len(name)) % 5
+
+        # 占い結果を取得
+        uranai_rank = results_table[index]
+
+        # 結果に対応したメッセージ
+        message = messages[uranai_rank]
+
+    except ValueError:
+
+        # 入力不備の場合
+        uranai_rank = 1
+        message = "入力不備で占えませんでした"
+
+    return render_template(
+        "uranai_play.html",
+        name=name,
+        uranai_rank=uranai_rank,
+        message=message
+    )
+
+
+# ==============================
+# アプリ起動
+# ==============================
+if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8888, debug=True)
