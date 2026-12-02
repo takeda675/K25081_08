@@ -7,7 +7,7 @@ app = Flask(__name__)
 
 
 # ==============================
-# トップページ
+# 1. プロジェクトのトップページ
 # ==============================
 @app.route("/")
 def index():
@@ -15,68 +15,79 @@ def index():
 
 
 # ==============================
-# じゃんけんアプリ
+# 2. じゃんけんの入力画面
 # ==============================
 @app.route("/janken")
 def janken():
     return render_template("janken_form.html")
 
 
+# ==============================
+# 3. じゃんけんの処理と結果表示
+# ==============================
 @app.route("/janken/play", methods=["POST"])
 def janken_play():
 
-    name = request.form.get("name", "")
+    # 名前を取得
+    name = request.form.get("name", "").strip()
+
+    if not name:
+        name = "名無しさん"
+
+    # 手を取得
     hand = request.form.get("hand")
 
-    # 接待モードの確認
-    is_settai = bool(request.form.get("is_settai"))
-
+    # 手の対応表
     hands = {
         "rock": "グー",
         "scissor": "チョキ",
         "paper": "パー"
     }
 
-    # 接待モードの場合
-    if is_settai:
+    # 接待モードを取得
+    is_settai = bool(request.form.get("is_settai"))
 
-        # 手が未選択ならグーにする
-        if hand not in hands:
-            hand = "rock"
+    # 勝利判定の初期値
+    is_win = False
 
-        # CPUは必ず負ける手を出す
-        if hand == "rock":
-            cpu = "scissor"
-        elif hand == "scissor":
-            cpu = "paper"
-        else:
-            cpu = "rock"
-
-    else:
-        # 通常モード
-        cpu = random.choice(list(hands.keys()))
-
-    # 勝敗判定
+    # 手が未選択の場合
     if hand not in hands:
+        cpu = random.choice(list(hands.keys()))
         result_message = "手を選択してください"
-        is_win = False
-
-    elif hand == cpu:
-        result_message = "あいこです！"
-        is_win = False
-
-    elif (
-        (hand == "rock" and cpu == "scissor")
-        or (hand == "scissor" and cpu == "paper")
-        or (hand == "paper" and cpu == "rock")
-    ):
-        result_message = f"{name}さんの勝ちです！"
-        is_win = True
 
     else:
-        result_message = f"{name}さんの負けです！"
-        is_win = False
 
+        # 接待モードの場合
+        if is_settai:
+
+            # CPUは必ず負ける手を出す
+            if hand == "rock":
+                cpu = "scissor"
+            elif hand == "scissor":
+                cpu = "paper"
+            else:
+                cpu = "rock"
+
+        else:
+            # 通常モードはランダム
+            cpu = random.choice(list(hands.keys()))
+
+        # じゃんけんの勝敗判定
+        if hand == cpu:
+            result_message = "あいこです！"
+
+        elif (
+            (hand == "rock" and cpu == "scissor")
+            or (hand == "scissor" and cpu == "paper")
+            or (hand == "paper" and cpu == "rock")
+        ):
+            result_message = f"{name}さんの勝ちです！"
+            is_win = True
+
+        else:
+            result_message = f"{name}さんの負けです！"
+
+    # 結果画面を表示
     return render_template(
         "janken_play.html",
         name=name,
@@ -88,7 +99,7 @@ def janken_play():
 
 
 # ==============================
-# 占いアプリ：入力画面
+# 4. 占いアプリ：入力画面
 # ==============================
 @app.route("/uranai")
 def uranai():
@@ -96,7 +107,7 @@ def uranai():
 
 
 # ==============================
-# 占いアプリ：結果画面
+# 5. 占いアプリ：結果画面
 # ==============================
 @app.route("/uranai/play", methods=["POST"])
 def uranai_play():
@@ -138,6 +149,10 @@ def uranai_play():
             birth_date.strftime("%Y%m%d")
         )
 
+        # 未来の日付は入力不可
+        if birth_date.date() > datetime.now().date():
+            raise ValueError
+
         # 現在日付と生年月日の差の絶対値
         diff = abs(today_int - birth_int)
 
@@ -156,6 +171,7 @@ def uranai_play():
         uranai_rank = 1
         message = "入力不備で占えませんでした"
 
+    # 結果画面を表示
     return render_template(
         "uranai_play.html",
         name=name,
@@ -165,7 +181,11 @@ def uranai_play():
 
 
 # ==============================
-# アプリ起動
+# 6. アプリ起動
 # ==============================
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8888, debug=True)
+    app.run(
+        host="0.0.0.0",
+        port=8888,
+        debug=True
+    )
